@@ -10,20 +10,6 @@ jobs:
   terraform-e-deploy:
     runs-on: ubuntu-latest
 
-    # Sobe o LocalStack como um serviço disponível durante o job
-    services:
-      localstack:
-        image: localstack/localstack:latest
-        ports:
-          - 4566:4566
-        env:
-          SERVICES: s3
-        options: >-
-          --health-cmd "curl -f http://localhost:4566/_localstack/health"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-
     env:
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
@@ -39,31 +25,25 @@ jobs:
         with:
           terraform_version: "1.9.0"
 
-      - name: Esperar o LocalStack ficar pronto
-        run: |
-          for i in {1..15}; do
-            if curl -sf "$ENDPOINT/_localstack/health" | grep -q '"s3": "\(running\|available\)"'; then
-              echo "LocalStack está pronto."
-              break
-            fi
-            echo "Aguardando LocalStack... ($i)"
-            sleep 3
-          done
+      # Usa a Action oficial da LocalStack em vez de "services:",
+      # que é instável no GitHub Actions (container falha ao subir).
+      - name: Iniciar LocalStack
+        uses: LocalStack/setup-localstack@v0.2.3
+        with:
+          image-tag: 'latest'
+          install-awslocal: 'true'
+          configuration: SERVICES=s3
 
       - name: Terraform init
-        working-directory: ./terraform-localstack-s3
         run: terraform init
 
       - name: Terraform plan
-        working-directory: ./terraform-localstack-s3
         run: terraform plan
 
       - name: Terraform apply
-        working-directory: ./terraform-localstack-s3
         run: terraform apply -auto-approve
 
       - name: Deploy dos front-ends para os buckets
-        working-directory: ./terraform-localstack-s3
         run: |
           declare -A MAPA=(
             ["Desafio 1"]="app-frontend-vendas"
