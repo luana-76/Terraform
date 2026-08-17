@@ -25,18 +25,18 @@ jobs:
         with:
           terraform_version: "1.9.0"
 
-      # Usa a Action oficial da LocalStack em vez de "services:",
-      # que é instável no GitHub Actions (container falha ao subir).
+      # Desde março/2026 a LocalStack passou a exigir uma conta/token
+      # mesmo para recursos community (como S3). Crie uma conta grátis em
+      # app.localstack.cloud, gere um Auth Token e salve como secret
+      # "LOCALSTACK_AUTH_TOKEN" no seu repositório GitHub.
       - name: Iniciar LocalStack
         uses: LocalStack/setup-localstack@v0.2.3
         with:
           image-tag: 'latest'
           install-awslocal: 'true'
-          configuration: SERVICES=s3,LOCALSTACK_ACKNOWLEDGE_ACCOUNT_REQUIREMENT=1
+          configuration: SERVICES=s3
         env:
-          # S3 é um serviço community (gratuito); isso evita que a Action
-          # exija um LOCALSTACK_AUTH_TOKEN de licença Pro.
-          LOCALSTACK_ACKNOWLEDGE_ACCOUNT_REQUIREMENT: 1
+          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
 
       - name: Terraform init
         run: terraform init
