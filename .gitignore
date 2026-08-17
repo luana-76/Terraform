@@ -1,0 +1,34 @@
+# ===== Terraform =====
+# Diretório local de plugins/providers baixados pelo `terraform init`
+.terraform/
+# Obs: .terraform.lock.hcl NÃO entra aqui de propósito — a HashiCorp
+# recomenda versionar esse arquivo, pois ele trava as versões dos
+# providers e garante builds reproduzíveis.
+
+# Arquivos de estado (contêm dados sensíveis, nunca devem ir pro Git)
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Arquivos de variáveis que podem conter segredos
+*.tfvars
+*.tfvars.json
+
+# Plano salvo do terraform (pode conter dados sensíveis)
+*.tfplan
+crash.log
+crash.*.log
+
+# Diretório de override
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# ===== Outros =====
+# Variáveis de ambiente locais
+.env
+
+# Arquivos do sistema
+.DS_Store
+Thumbs.db

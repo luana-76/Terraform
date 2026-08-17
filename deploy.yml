@@ -1,0 +1,85 @@
+name: Deploy Front-ends para S3 (LocalStack)
+
+# Dispara em push na main e também permite rodar manualmente
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  terraform-e-deploy:
+    runs-on: ubuntu-latest
+
+    # Sobe o LocalStack como um serviço disponível durante o job
+    services:
+      localstack:
+        image: localstack/localstack:latest
+        ports:
+          - 4566:4566
+        env:
+          SERVICES: s3
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_localstack/health"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      ENDPOINT: http://localhost:4566
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.0"
+
+      - name: Esperar o LocalStack ficar pronto
+        run: |
+          for i in {1..15}; do
+            if curl -sf "$ENDPOINT/_localstack/health" | grep -q '"s3": "\(running\|available\)"'; then
+              echo "LocalStack está pronto."
+              break
+            fi
+            echo "Aguardando LocalStack... ($i)"
+            sleep 3
+          done
+
+      - name: Terraform init
+        working-directory: ./terraform-localstack-s3
+        run: terraform init
+
+      - name: Terraform plan
+        working-directory: ./terraform-localstack-s3
+        run: terraform plan
+
+      - name: Terraform apply
+        working-directory: ./terraform-localstack-s3
+        run: terraform apply -auto-approve
+
+      - name: Deploy dos front-ends para os buckets
+        working-directory: ./terraform-localstack-s3
+        run: |
+          declare -A MAPA=(
+            ["Desafio 1"]="app-frontend-vendas"
+            ["Desafio 2"]="app-frontend-admin"
+            ["Desafio 3"]="app-frontend-cliente"
+          )
+          for PASTA in "${!MAPA[@]}"; do
+            BUCKET="${MAPA[$PASTA]}"
+            echo ">> Enviando '$PASTA' para o bucket '$BUCKET'..."
+            aws --endpoint-url="$ENDPOINT" s3 sync "./$PASTA" "s3://$BUCKET" --delete
+          done
+
+      - name: Listar buckets e arquivos (validação)
+        run: |
+          aws --endpoint-url="$ENDPOINT" s3 ls
+          echo "---"
+          aws --endpoint-url="$ENDPOINT" s3 ls s3://app-frontend-vendas --recursive
+          aws --endpoint-url="$ENDPOINT" s3 ls s3://app-frontend-admin --recursive
+          aws --endpoint-url="$ENDPOINT" s3 ls s3://app-frontend-cliente --recursive
