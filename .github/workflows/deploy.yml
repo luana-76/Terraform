@@ -32,7 +32,11 @@ jobs:
         with:
           image-tag: 'latest'
           install-awslocal: 'true'
-          configuration: SERVICES=s3
+          configuration: SERVICES=s3,LOCALSTACK_ACKNOWLEDGE_ACCOUNT_REQUIREMENT=1
+        env:
+          # S3 é um serviço community (gratuito); isso evita que a Action
+          # exija um LOCALSTACK_AUTH_TOKEN de licença Pro.
+          LOCALSTACK_ACKNOWLEDGE_ACCOUNT_REQUIREMENT: 1
 
       - name: Terraform init
         run: terraform init
